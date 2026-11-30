@@ -484,8 +484,12 @@ const heroImageUrl = useMemo(() => {
         topicTitle={title}
         topicContext={introduction}
         capsuleData={{
-          theory: detailedExp || beginnerExp || introduction,
+          theory: [tr?.theory || capsule?.theory, detailedExp, beginnerExp].filter(Boolean).join("\n"),
+          introduction,
+          summary: quickSum || shortDesc,
           simpleExplanation: simpleExp,
+          problemSolving,
+          quiz: rawQuiz,
           keyTerms: keyTerms,
           formulas: formulas,
           examples: examples,

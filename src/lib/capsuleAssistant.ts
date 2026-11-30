@@ -104,7 +104,7 @@ export function findAnswer(query: string, d: AssistantData | undefined, title: s
     if (/задач|розв'?яз|problem|solve|solution|exercise/.test(q) && d.problemSolving?.length)
       return `🧮 **${L.problems}:**\n\n${d.problemSolving.map((p, i) => `${i + 1}. ${p.problem}\n➡️ ${p.solution}`).join("\n\n")}`;
     if (/приклад|example|sample|instance/.test(q) && d.examples?.length) return `📝 **${L.examples}:**\n\n${list(d.examples)}`;
-    if (/житт|побут|застосов|використ|навіщо|real life|everyday|used|use|apply|application/.test(q)) {
+    if (/житт|побут|застосов|використ|навіщо|real life|everyday|\b(used?|apply|application)\b/.test(q)) {
       const items = [...(d.examples || []), ...(d.facts || [])].slice(0, 5);
       if (items.length) return `🌍 **${L.life}:**\n\n${list(items)}`;
     }

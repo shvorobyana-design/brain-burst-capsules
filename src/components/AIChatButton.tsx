@@ -3,115 +3,12 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Bot, X, Send, Sparkles } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useProgress } from "@/hooks/useProgress";
+import { findAnswer, type AssistantData } from "@/lib/capsuleAssistant";
 
 interface AIChatButtonProps {
   topicTitle: string;
   topicContext: string;
-  capsuleData?: {
-    theory?: string;
-    simpleExplanation?: string;
-    keyTerms?: { term: string; definition: string }[];
-    formulas?: string[];
-    examples?: string[];
-    facts?: string[];
-  };
-}
-
-// Bilingual local "AI" engine — works for UA and EN inputs.
-const L = {
-  ua: {
-    noData: (t: string) => `❌ Немає достатньо даних про "${t}".`,
-    hi: (t: string) => `👋 Привіт! Я твій асистент з теми **"${t}"**. Можу пояснити простіше, навести приклади чи показати цікаві факти. Що цікавить?`,
-    thanks: (t: string) => `😊 Завжди радий допомогти! Якщо застрягнеш на чомусь у темі **"${t}"** — пиши.`,
-    simpleHdr: "Просте пояснення",
-    formulasHdr: "Формули та правила",
-    noFormulas: "Формул немає, але ось головна суть:",
-    examplesHdr: "Приклади",
-    factsHdr: "Цікаві факти",
-    termsHdr: "Ключові терміни",
-    found: "Ось що я знайшов за твоїм запитом:",
-    fb: (t: string) => [
-      `🤔 Не впевнений, що зрозумів. Спробуй запитати про **приклади**, **просте пояснення** або **факти** по темі "${t}".`,
-      `📚 Тема "${t}" досить широка. Запитай про **ключові терміни** — просто напиши "терміни".`,
-      `🧐 Я орієнтуюся лише в межах цієї капсули. Запитай щось конкретне про "${t}", і я спробую знайти це в теорії.`,
-    ],
-  },
-  en: {
-    noData: (t: string) => `❌ Not enough data about "${t}".`,
-    hi: (t: string) => `👋 Hi! I'm your assistant for **"${t}"**. I can explain it simpler, give examples or share fun facts. What would you like?`,
-    thanks: (t: string) => `😊 Glad to help! If you get stuck on anything else in **"${t}"** — just ask.`,
-    simpleHdr: "Simple explanation",
-    formulasHdr: "Formulas & rules",
-    noFormulas: "No direct formulas, but here is the key idea:",
-    examplesHdr: "Examples",
-    factsHdr: "Fun facts",
-    termsHdr: "Key terms",
-    found: "Here is what I found for your query:",
-    fb: (t: string) => [
-      `🤔 Not sure I got that. Try asking about **examples**, a **simple explanation** or **facts** in "${t}".`,
-      `📚 "${t}" is a broad topic. Want **key terms**? Just type "terms".`,
-      `🧐 I only know what's in this capsule. Ask something specific about "${t}" and I'll search the theory.`,
-    ],
-  },
-};
-
-function findAnswer(
-  query: string,
-  data: AIChatButtonProps["capsuleData"],
-  title: string,
-  lang: "ua" | "en"
-): string {
-  const L_ = L[lang] || L.ua;
-  if (!data) return L_.noData(title);
-
-  const q = query.toLowerCase().trim();
-  const { theory, simpleExplanation, keyTerms, formulas, examples, facts } = data;
-
-  if (/(^|\s)(привіт|хай|вітаю|добрий|hi|hello|hey)(\s|$|!|\?)/i.test(q)) return L_.hi(title);
-  if (/дякую|спасибі|клас|супер|thanks|thank you|thx/i.test(q)) return L_.thanks(title);
-
-  if (/прост|ясно|зрозуміл|simpl|easier|explain/i.test(q)) {
-    if (simpleExplanation) return `🧒 **${L_.simpleHdr}:**\n\n${simpleExplanation}`;
-  }
-
-  if (/формул|правил|закон|formula|rule|law/i.test(q)) {
-    if (formulas && formulas.length > 0) return `📐 **${L_.formulasHdr}:**\n\n${formulas.join("\n\n")}`;
-    if (theory) return `🧐 ${L_.noFormulas}\n\n${theory.slice(0, 300)}...`;
-  }
-
-  if (/приклад|example|кейс|case|sample/i.test(q)) {
-    if (examples && examples.length > 0)
-      return `📝 **${L_.examplesHdr}:**\n\n${examples.map((e, i) => `${i + 1}. ${e}`).join("\n")}`;
-  }
-
-  if (/факт|цікав|fact|interesting|trivia/i.test(q)) {
-    if (facts && facts.length > 0)
-      return `💡 **${L_.factsHdr}:**\n\n${facts.map((f, i) => `${i + 1}. ${f}`).join("\n")}`;
-  }
-
-  if (/термін|визнач|що таке|definition|term|what is|meaning/i.test(q)) {
-    const matched = keyTerms?.find((kt) => q.includes(kt.term.toLowerCase()));
-    if (matched) return `📖 **${matched.term}** — ${matched.definition}`;
-    if (keyTerms && keyTerms.length > 0)
-      return `📖 **${L_.termsHdr}:**\n\n${keyTerms.map((kt) => `• **${kt.term}** — ${kt.definition}`).join("\n")}`;
-  }
-
-  if (theory) {
-    const sentences = theory.split(/[.!?]\s+/);
-    const stop = new Set([
-      "this","that","what","with","which","there","їхній","який","яка","якi","якi","було","було","було",
-    ]);
-    const words = q.split(/\s+/).filter((w) => w.length > 3 && !stop.has(w));
-    const relevant = sentences.filter((s) =>
-      words.some((word) => s.toLowerCase().includes(word.substring(0, Math.max(3, word.length - 1))))
-    );
-    if (relevant.length > 0) {
-      return `🔍 ${L_.found}\n\n${relevant.slice(0, 3).join(". ")}.`;
-    }
-  }
-
-  const fb = L_.fb(title);
-  return fb[Math.floor(Math.random() * fb.length)];
+  capsuleData?: AssistantData;
 }
 
 const AIChatButton = ({ topicTitle, topicContext, capsuleData }: AIChatButtonProps) => {
